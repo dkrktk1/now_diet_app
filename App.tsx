@@ -1,7 +1,7 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { PlayerProfile, DietGoal, DailyDiet, WeightEntry } from './types';
 import { formatDateDots, parseDateString } from './utils';
-import { initialProfile, initialGoal, initialDietPlan } from './constants';
+import { initialProfile, initialGoal, initialDietPlan, normalizeDietMeals } from './constants';
 import ProfileForm from './components/ProfileForm';
 import DietPlanDisplay from './components/DietPlanDisplay';
 import MonthlyCalendar from './components/MonthlyCalendar';
@@ -123,9 +123,15 @@ const App: React.FC = () => {
         };
     }, [userId]);
 
-    const loadDataForUser = useCallback(async (targetUserId: string) => {
-        setIsLoading(true);
-        setLoadedUserId(null);
+    const [pullDistance, setPullDistance] = useState<number>(0);
+    const [isPullRefreshing, setIsPullRefreshing] = useState<boolean>(false);
+    const pullStartYRef = useRef<number | null>(null);
+
+    const loadDataForUser = useCallback(async (targetUserId: string, silent: boolean = false) => {
+        if (!silent) {
+            setIsLoading(true);
+            setLoadedUserId(null);
+        }
         try {
             const [loadedProfile, loadedGoal, loadedAdminDiets, loadedUserDiets, loadedWeightHistory, loadedAnnouncement] = await Promise.all([
                 loadPlayerProfile(targetUserId),
@@ -145,7 +151,9 @@ const App: React.FC = () => {
         } catch (error) {
             console.error(`Failed to load data for user ${targetUserId}:`, error);
         } finally {
-            setIsLoading(false);
+            if (!silent) {
+                setIsLoading(false);
+            }
         }
     }, []);
     
@@ -364,17 +372,17 @@ const App: React.FC = () => {
     const latestBodyFatEntry = [...sortedHistory].reverse().find(entry => entry.bodyFat && entry.bodyFat > 0);
     const currentBodyFat = latestBodyFatEntry ? latestBodyFatEntry.bodyFat : null;
 
-    let currentAdminDiet = adminDiets[formatDate(selectedDate)];
-    if (!currentAdminDiet || currentAdminDiet.totalCalories === 0) {
+    let rawAdminDiet = adminDiets[formatDate(selectedDate)];
+    if (!rawAdminDiet || rawAdminDiet.totalCalories === 0) {
         if (autoApplyRecentDiet && userRole === 'admin') {
             const latest = getLatestAdminDiet();
-            currentAdminDiet = latest ? { ...latest } : initialDietPlan;
+            rawAdminDiet = latest ? { ...latest } : initialDietPlan;
         } else {
-            currentAdminDiet = initialDietPlan;
+            rawAdminDiet = initialDietPlan;
         }
     }
-    
-    const currentUserDiet = userDiets[formatDate(selectedDate)] || initialDietPlan;
+    const currentAdminDiet = normalizeDietMeals(rawAdminDiet);
+    const currentUserDiet = normalizeDietMeals(userDiets[formatDate(selectedDate)] || initialDietPlan);
 
     const handleAddBodyComposition = (weight: number, muscleMass: number, bodyFat: number, date: Date) => {
         const dateStr = formatDateDots(date);
@@ -547,11 +555,109 @@ const App: React.FC = () => {
             : 'fixed bottom-0 w-full bg-gray-900 z-50 md:relative'
     }`;
 
+    const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+        if (isPullRefreshing) return;
+        const target = e.target as HTMLElement;
+        if (target?.closest('.fixed')) return;
+        if (window.scrollY <= 5) {
+            pullStartYRef.current = e.touches[0].clientY;
+        } else {
+            pullStartYRef.current = null;
+        }
+    };
+
+    const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+        if (pullStartYRef.current === null || isPullRefreshing) return;
+        if (window.scrollY > 5) {
+            pullStartYRef.current = null;
+            setPullDistance(0);
+            return;
+        }
+        const deltaY = e.touches[0].clientY - pullStartYRef.current;
+        if (deltaY > 12) {
+            const damped = Math.min((deltaY - 12) * 0.45, 90);
+            setPullDistance(damped);
+        } else {
+            setPullDistance(0);
+        }
+    };
+
+    const handleTouchEnd = async () => {
+        if (pullStartYRef.current === null) return;
+        pullStartYRef.current = null;
+
+        if (pullDistance >= 52 && !isPullRefreshing) {
+            setIsPullRefreshing(true);
+            setPullDistance(56);
+            try {
+                const targetId = userRole === 'admin' ? selectedPlayerId : userId;
+                const tasks: Promise<any>[] = [
+                    new Promise(resolve => setTimeout(resolve, 400))
+                ];
+                if (userRole === 'admin') {
+                    tasks.push(loadAllUsers().then(players => setAllPlayers(players)));
+                }
+                if (targetId) {
+                    tasks.push(loadDataForUser(targetId, true));
+                }
+                await Promise.all(tasks);
+                showNotification('최신 데이터로 새로고침되었습니다.');
+            } catch (err) {
+                console.error('Pull-to-refresh error:', err);
+            } finally {
+                setIsPullRefreshing(false);
+                setPullDistance(0);
+            }
+        } else {
+            setPullDistance(0);
+        }
+    };
+
     return (
-        <div className="bg-gray-900 text-white min-h-screen pb-20">
+        <div
+            className="bg-gray-900 text-white min-h-screen pb-20"
+            onTouchStart={handleTouchStart}
+            onTouchMove={handleTouchMove}
+            onTouchEnd={handleTouchEnd}
+        >
              {notification && (
                 <div className="fixed top-5 right-5 bg-green-500 text-white py-2 px-4 rounded-lg shadow-lg z-50 animate-fade-in-out">
                     {notification}
+                </div>
+            )}
+            {(pullDistance > 0 || isPullRefreshing) && (
+                <div
+                    style={{ height: `${isPullRefreshing ? 52 : pullDistance}px` }}
+                    className="w-full flex items-center justify-center overflow-hidden bg-gray-800/90 border-b border-gray-700/70 transition-all duration-150"
+                >
+                    <div className="flex items-center gap-2 text-xs sm:text-sm text-blue-300 font-medium">
+                        <svg
+                            className={`h-4 w-4 sm:h-5 sm:w-5 text-blue-400 ${
+                                isPullRefreshing
+                                    ? 'animate-spin'
+                                    : pullDistance >= 52
+                                    ? 'rotate-180 transition-transform duration-200'
+                                    : 'transition-transform duration-200'
+                            }`}
+                            xmlns="http://www.w3.org/2000/svg"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                            stroke="currentColor"
+                        >
+                            {isPullRefreshing ? (
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                            ) : (
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 14l-7 7m0 0l-7-7m7 7V3" />
+                            )}
+                        </svg>
+                        <span>
+                            {isPullRefreshing
+                                ? '데이터 새로고침 중...'
+                                : pullDistance >= 52
+                                ? '손을 떼면 새로고침됩니다'
+                                : '아래로 당겨서 새로고침'}
+                        </span>
+                    </div>
                 </div>
             )}
             <Header onLogout={handleLogout} userName={userRole === 'admin' ? '관리자' : profile.name} currentDate={currentDateStr} />

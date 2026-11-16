@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { DailyDiet, Meal } from '../types';
 import { getWeeksForMonth } from '../utils';
+import { normalizeDietMeals } from '../constants';
 
 export type ExportMode = 'calendar' | 'week' | 'month' | 'year';
 
@@ -232,48 +233,36 @@ export const DataExportModal: React.FC<DataExportModalProps> = ({
 
         const currentName = playerName || '선수';
 
-        // 1. Calculate maximum food count for each meal across all dates to keep columns aligned
-        let maxMeal1 = 1;
-        let maxMeal2 = 1;
-        let maxMeal3 = 1;
+        const mealLabels = ['식사 1', '간식 1', '식사 2', '간식 2', '식사 3', '간식 3'];
+        const maxMealCounts = [1, 1, 1, 1, 1, 1];
 
         effectiveDates.forEach(dateStr => {
-            const uDiet = allUserDiets[dateStr];
-            const aDiet = allAdminDiets[dateStr];
+            const uDiet = normalizeDietMeals(allUserDiets[dateStr]);
+            const aDiet = normalizeDietMeals(allAdminDiets[dateStr]);
             
-            const f1 = getMealFoodItems(uDiet?.meals?.[0], aDiet?.meals?.[0]).length;
-            const f2 = getMealFoodItems(uDiet?.meals?.[1], aDiet?.meals?.[1]).length;
-            const f3 = getMealFoodItems(uDiet?.meals?.[2], aDiet?.meals?.[2]).length;
-
-            if (f1 > maxMeal1) maxMeal1 = f1;
-            if (f2 > maxMeal2) maxMeal2 = f2;
-            if (f3 > maxMeal3) maxMeal3 = f3;
+            for (let idx = 0; idx < 6; idx++) {
+                const count = getMealFoodItems(uDiet.meals[idx], aDiet.meals[idx]).length;
+                if (count > maxMealCounts[idx]) {
+                    maxMealCounts[idx] = count;
+                }
+            }
         });
 
         // 2. Build Headers
-        const meal1Headers: string[] = [
-            '식사 1 식사시간', '식사 1 섭취 칼로리', '식사 1 권장 칼로리', 
-            '식사 1 탄수화물', '식사 1 단백질', '식사 1 지방'
-        ];
-        for (let i = 1; i <= maxMeal1; i++) {
-            meal1Headers.push(`식사 1 세부 식사 ${i}`);
-        }
-
-        const meal2Headers: string[] = [
-            '식사 2 식사시간', '식사 2 섭취 칼로리', '식사 2 권장 칼로리', 
-            '식사 2 탄수화물', '식사 2 단백질', '식사 2 지방'
-        ];
-        for (let i = 1; i <= maxMeal2; i++) {
-            meal2Headers.push(`식사 2 세부 식사 ${i}`);
-        }
-
-        const meal3Headers: string[] = [
-            '식사 3 식사시간', '식사 3 섭취 칼로리', '식사 3 권장 칼로리', 
-            '식사 3 탄수화물', '식사 3 단백질', '식사 3 지방'
-        ];
-        for (let i = 1; i <= maxMeal3; i++) {
-            meal3Headers.push(`식사 3 세부 식사 ${i}`);
-        }
+        const allMealHeaders: string[] = [];
+        mealLabels.forEach((label, idx) => {
+            allMealHeaders.push(
+                `${label} 시간`,
+                `${label} 섭취 칼로리`,
+                `${label} 권장 칼로리`,
+                `${label} 탄수화물`,
+                `${label} 단백질`,
+                `${label} 지방`
+            );
+            for (let i = 1; i <= maxMealCounts[idx]; i++) {
+                allMealHeaders.push(`${label} 세부 내용 ${i}`);
+            }
+        });
 
         const headers = [
             '선수 이름',
@@ -283,15 +272,13 @@ export const DataExportModal: React.FC<DataExportModalProps> = ({
             '탄수화물(섭취/권장)',
             '단백질(섭취/권장)',
             '지방(섭취/권장)',
-            ...meal1Headers,
-            ...meal2Headers,
-            ...meal3Headers
+            ...allMealHeaders
         ];
 
         // 3. Build Rows
         const rows: any[][] = effectiveDates.map(dateStr => {
-            const userDiet = allUserDiets[dateStr];
-            const adminDiet = allAdminDiets[dateStr];
+            const userDiet = normalizeDietMeals(allUserDiets[dateStr]);
+            const adminDiet = normalizeDietMeals(allAdminDiets[dateStr]);
 
             const totalIntakeCal = userDiet?.totalCalories ?? 0;
             const totalTargetCal = adminDiet?.totalCalories ?? 0;
@@ -319,9 +306,9 @@ export const DataExportModal: React.FC<DataExportModalProps> = ({
                 return [time, userCalories, adminCalories, carbs, protein, fat, ...paddedFoods];
             };
 
-            const m1Data = formatMealData(userDiet?.meals?.[0], adminDiet?.meals?.[0], maxMeal1);
-            const m2Data = formatMealData(userDiet?.meals?.[1], adminDiet?.meals?.[1], maxMeal2);
-            const m3Data = formatMealData(userDiet?.meals?.[2], adminDiet?.meals?.[2], maxMeal3);
+            const mealRowData = mealLabels.flatMap((_, idx) =>
+                formatMealData(userDiet.meals[idx], adminDiet.meals[idx], maxMealCounts[idx])
+            );
 
             return [
                 currentName,
@@ -331,9 +318,7 @@ export const DataExportModal: React.FC<DataExportModalProps> = ({
                 `${carbsIntake}/${carbsTarget}`,
                 `${proteinIntake}/${proteinTarget}`,
                 `${fatIntake}/${fatTarget}`,
-                ...m1Data,
-                ...m2Data,
-                ...m3Data
+                ...mealRowData
             ];
         });
 

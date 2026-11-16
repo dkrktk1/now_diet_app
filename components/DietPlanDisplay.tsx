@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { DailyDiet, Meal, WeightEntry } from '../types';
 import { formatNumber } from '../utils';
+import { DEFAULT_MEAL_NAMES, normalizeDietMeals } from '../constants';
 import { loadFrequentFoods, saveFrequentFoods, saveSingleUserDiet, saveSingleAdminDiet } from '../services/firebaseService';
 import DataExportModal from './DataExportModal';
 
@@ -761,7 +762,7 @@ const DietPlanDisplay: React.FC<DietPlanDisplayProps> = ({
     const [muscleMassInput, setMuscleMassInput] = useState<string>(weightForDate?.muscleMass ? String(weightForDate.muscleMass) : '');
     const [bodyFatInput, setBodyFatInput] = useState<string>(weightForDate?.bodyFat ? String(weightForDate.bodyFat) : '');
     const [isEditingWeight, setIsEditingWeight] = useState<boolean>(!weightForDate);
-    const [expandedMeals, setExpandedMeals] = useState<boolean[]>(adminDiet.meals.map(() => true));
+    const [expandedMeals, setExpandedMeals] = useState<boolean[]>(() => DEFAULT_MEAL_NAMES.map(() => true));
     const [isEditingAnnouncement, setIsEditingAnnouncement] = useState<boolean>(false);
     const [tempAnnouncement, setTempAnnouncement] = useState<string>(announcement);
     const [showDeleteConfirm, setShowDeleteConfirm] = useState<boolean>(false);
@@ -818,25 +819,27 @@ const DietPlanDisplay: React.FC<DietPlanDisplayProps> = ({
         const mealProtein = Math.round((protein / 3) * 10) / 10;
         const mealFat = Math.round((fat / 3) * 10) / 10;
 
-        const defaultMealNames = ['식사1', '식사2', '식사3'];
-        const currentMeals = adminDiet?.meals && adminDiet.meals.length >= 3 
-            ? adminDiet.meals 
-            : [
-                { name: '식사1', time: '', menu: [], calories: 0, macros: { protein: 0, carbs: 0, fat: 0 } },
-                { name: '식사2', time: '', menu: [], calories: 0, macros: { protein: 0, carbs: 0, fat: 0 } },
-                { name: '식사3', time: '', menu: [], calories: 0, macros: { protein: 0, carbs: 0, fat: 0 } },
-            ];
-
-        const updatedMeals: Meal[] = currentMeals.map((meal, idx) => ({
-            ...meal,
-            name: meal.name || defaultMealNames[idx] || `식사${idx + 1}`,
-            calories: mealCalories,
-            macros: {
-                protein: mealProtein,
-                carbs: mealCarbs,
-                fat: mealFat
+        const normalizedCurrent = normalizeDietMeals(adminDiet);
+        const updatedMeals: Meal[] = normalizedCurrent.meals.map((meal, idx) => {
+            const mealName = meal.name || DEFAULT_MEAL_NAMES[idx];
+            const isSnack = mealName.startsWith('간식');
+            if (isSnack) {
+                return {
+                    ...meal,
+                    name: mealName,
+                };
             }
-        }));
+            return {
+                ...meal,
+                name: mealName,
+                calories: mealCalories,
+                macros: {
+                    protein: mealProtein,
+                    carbs: mealCarbs,
+                    fat: mealFat
+                }
+            };
+        });
 
         const updatedAdminDiet: DailyDiet = {
             ...adminDiet,
@@ -872,6 +875,14 @@ const DietPlanDisplay: React.FC<DietPlanDisplayProps> = ({
     const [isFrequentFoodsModalOpen, setIsFrequentFoodsModalOpen] = useState(false);
     const [activeMealIndexForFrequentFoods, setActiveMealIndexForFrequentFoods] = useState<number | null>(null);
     const [selectedFrequentFoodIndices, setSelectedFrequentFoodIndices] = useState<Set<number>>(new Set());
+    const [editingFrequentFoodIndex, setEditingFrequentFoodIndex] = useState<number | null>(null);
+    const [editFrequentFoodForm, setEditFrequentFoodForm] = useState<{
+        foodName: string;
+        calories: string;
+        carbs: string;
+        protein: string;
+        fat: string;
+    }>({ foodName: '', calories: '', carbs: '', protein: '', fat: '' });
     const [frequentFoodToDelete, setFrequentFoodToDelete] = useState<{
         type: 'single' | 'bulk';
         indices: number[];
@@ -911,8 +922,46 @@ const DietPlanDisplay: React.FC<DietPlanDisplayProps> = ({
     const handleOpenFrequentFoodsList = (mealIndex: number) => {
         setActiveMealIndexForFrequentFoods(mealIndex);
         setSelectedFrequentFoodIndices(new Set());
+        setEditingFrequentFoodIndex(null);
         setFrequentFoodToDelete(null);
         setIsFrequentFoodsModalOpen(true);
+    };
+
+    const handleStartEditFrequentFood = (idx: number, food: any) => {
+        setEditingFrequentFoodIndex(idx);
+        setEditFrequentFoodForm({
+            foodName: food.foodName || '',
+            calories: food.calories !== undefined ? String(food.calories) : '0',
+            carbs: food.carbs !== undefined ? String(food.carbs) : '0',
+            protein: food.protein !== undefined ? String(food.protein) : '0',
+            fat: food.fat !== undefined ? String(food.fat) : '0',
+        });
+    };
+
+    const handleCancelEditFrequentFood = () => {
+        setEditingFrequentFoodIndex(null);
+    };
+
+    const handleSaveEditFrequentFood = async (idx: number) => {
+        if (!targetUserId) return;
+        const trimmedName = editFrequentFoodForm.foodName.trim();
+        if (!trimmedName) {
+            showNotification?.('음식 이름을 입력해주세요.');
+            return;
+        }
+        const updatedItem = {
+            ...frequentFoods[idx],
+            foodName: trimmedName,
+            calories: Math.round((Number(editFrequentFoodForm.calories) || 0) * 10) / 10,
+            carbs: Math.round((Number(editFrequentFoodForm.carbs) || 0) * 10) / 10,
+            protein: Math.round((Number(editFrequentFoodForm.protein) || 0) * 10) / 10,
+            fat: Math.round((Number(editFrequentFoodForm.fat) || 0) * 10) / 10,
+        };
+        const newFoods = frequentFoods.map((item, i) => (i === idx ? updatedItem : item));
+        setFrequentFoods(newFoods);
+        setEditingFrequentFoodIndex(null);
+        await saveFrequentFoods(targetUserId, newFoods);
+        showNotification?.('자주 먹는 음식 정보가 수정되었습니다.');
     };
 
     const handleSelectFrequentFoods = (selectedItems: any[]) => {
@@ -1224,7 +1273,7 @@ const DietPlanDisplay: React.FC<DietPlanDisplayProps> = ({
             .filter(name => name.length > 0);
     };
 
-    const getMealCSVSection = (mealNumber: number, userMeal?: Meal, adminMeal?: Meal) => {
+    const getMealCSVSection = (mealLabel: string, userMeal?: Meal, adminMeal?: Meal) => {
         const time = userMeal?.time || adminMeal?.time || '';
         const userCalories = userMeal?.calories ?? 0;
         const adminCalories = adminMeal?.calories ?? 0;
@@ -1234,17 +1283,17 @@ const DietPlanDisplay: React.FC<DietPlanDisplayProps> = ({
         const foodItems = getMealFoodItems(userMeal, adminMeal);
 
         const baseHeaders = [
-            `식사 ${mealNumber} 식사시간`,
-            `식사 ${mealNumber} 섭취 칼로리`,
-            `식사 ${mealNumber} 권장 칼로리`,
-            `식사 ${mealNumber} 탄수화물`,
-            `식사 ${mealNumber} 단백질`,
-            `식사 ${mealNumber} 지방`
+            `${mealLabel} 시간`,
+            `${mealLabel} 섭취 칼로리`,
+            `${mealLabel} 권장 칼로리`,
+            `${mealLabel} 탄수화물`,
+            `${mealLabel} 단백질`,
+            `${mealLabel} 지방`
         ];
 
         const foodHeaders = foodItems.length > 0
-            ? foodItems.map((_, idx) => `식사 ${mealNumber} 세부 식사 ${idx + 1}`)
-            : [`식사 ${mealNumber} 세부 식사 내용`];
+            ? foodItems.map((_, idx) => `${mealLabel} 세부 내용 ${idx + 1}`)
+            : [`${mealLabel} 세부 내용`];
 
         const baseValues = [time, userCalories, adminCalories, carbs, protein, fat];
         const foodValues = foodItems.length > 0 ? foodItems : [''];
@@ -1273,9 +1322,10 @@ const DietPlanDisplay: React.FC<DietPlanDisplayProps> = ({
         const fatIntake = userDiet?.totalMacros?.fat ?? 0;
         const fatTarget = adminDiet?.totalMacros?.fat ?? 0;
 
-        const meal1 = getMealCSVSection(1, userDiet?.meals?.[0], adminDiet?.meals?.[0]);
-        const meal2 = getMealCSVSection(2, userDiet?.meals?.[1], adminDiet?.meals?.[1]);
-        const meal3 = getMealCSVSection(3, userDiet?.meals?.[2], adminDiet?.meals?.[2]);
+        const mealLabels = ['식사 1', '간식 1', '식사 2', '간식 2', '식사 3', '간식 3'];
+        const mealSections = mealLabels.map((label, idx) =>
+            getMealCSVSection(label, userDiet?.meals?.[idx], adminDiet?.meals?.[idx])
+        );
 
         const headers = [
             '선수 이름',
@@ -1285,9 +1335,7 @@ const DietPlanDisplay: React.FC<DietPlanDisplayProps> = ({
             '탄수화물(섭취/권장)',
             '단백질(섭취/권장)',
             '지방(섭취/권장)',
-            ...meal1.headers,
-            ...meal2.headers,
-            ...meal3.headers
+            ...mealSections.flatMap(s => s.headers)
         ];
 
         const rowData = [
@@ -1298,9 +1346,7 @@ const DietPlanDisplay: React.FC<DietPlanDisplayProps> = ({
             `${carbsIntake}/${carbsTarget}`,
             `${proteinIntake}/${proteinTarget}`,
             `${fatIntake}/${fatTarget}`,
-            ...meal1.values,
-            ...meal2.values,
-            ...meal3.values
+            ...mealSections.flatMap(s => s.values)
         ];
 
         const escapeCSV = (val: any) => `"${String(val ?? '').replace(/"/g, '""')}"`;
@@ -1487,11 +1533,11 @@ const DietPlanDisplay: React.FC<DietPlanDisplayProps> = ({
             <div className="space-y-3 sm:space-y-5">
                 {adminDiet.meals.map((meal, index) => (
                     <EditableMealCard 
-                        key={index} 
+                        key={meal.name || index} 
                         adminMeal={meal}
-                        userMeal={userDiet.meals[index]}
+                        userMeal={userDiet.meals[index] || { name: meal.name, time: '', menu: [], calories: 0, macros: { protein: 0, carbs: 0, fat: 0 } }}
                         mealIndex={index} 
-                        isExpanded={expandedMeals[index]}
+                        isExpanded={expandedMeals[index] ?? true}
                         onToggleExpand={() => handleToggleExpand(index)}
                         onAdminMealChange={handleAdminMealChange} 
                         onAdminMacroChange={handleAdminMacroChange} 
@@ -1625,6 +1671,87 @@ const DietPlanDisplay: React.FC<DietPlanDisplayProps> = ({
                             ) : (
                                 frequentFoods.map((food, idx) => {
                                     const isSelected = selectedFrequentFoodIndices.has(idx);
+                                    const isEditingItem = editingFrequentFoodIndex === idx;
+
+                                    if (isEditingItem) {
+                                        return (
+                                            <div
+                                                key={idx}
+                                                onClick={(e) => e.stopPropagation()}
+                                                className="p-3 rounded-xl border border-blue-500 bg-gray-800/95 space-y-2.5 shadow-md"
+                                            >
+                                                <div>
+                                                    <label className="block text-2xs text-gray-400 mb-1">음식 이름</label>
+                                                    <input
+                                                        type="text"
+                                                        value={editFrequentFoodForm.foodName}
+                                                        onChange={(e) => setEditFrequentFoodForm(prev => ({ ...prev, foodName: e.target.value }))}
+                                                        placeholder="음식 이름 입력"
+                                                        className="w-full bg-gray-700 border border-gray-600 rounded-lg px-2.5 py-1.5 text-xs sm:text-sm text-white focus:border-blue-500 focus:outline-none"
+                                                    />
+                                                </div>
+                                                <div className="grid grid-cols-4 gap-2">
+                                                    <div>
+                                                        <label className="block text-2xs text-orange-400 mb-1">칼로리(kcal)</label>
+                                                        <input
+                                                            type="number"
+                                                            step="any"
+                                                            value={editFrequentFoodForm.calories}
+                                                            onChange={(e) => setEditFrequentFoodForm(prev => ({ ...prev, calories: e.target.value }))}
+                                                            className="w-full bg-gray-700 border border-gray-600 rounded-lg px-2 py-1 text-xs text-white text-center focus:border-blue-500 focus:outline-none"
+                                                        />
+                                                    </div>
+                                                    <div>
+                                                        <label className="block text-2xs text-yellow-400 mb-1">탄수화물(g)</label>
+                                                        <input
+                                                            type="number"
+                                                            step="any"
+                                                            value={editFrequentFoodForm.carbs}
+                                                            onChange={(e) => setEditFrequentFoodForm(prev => ({ ...prev, carbs: e.target.value }))}
+                                                            className="w-full bg-gray-700 border border-gray-600 rounded-lg px-2 py-1 text-xs text-white text-center focus:border-blue-500 focus:outline-none"
+                                                        />
+                                                    </div>
+                                                    <div>
+                                                        <label className="block text-2xs text-green-400 mb-1">단백질(g)</label>
+                                                        <input
+                                                            type="number"
+                                                            step="any"
+                                                            value={editFrequentFoodForm.protein}
+                                                            onChange={(e) => setEditFrequentFoodForm(prev => ({ ...prev, protein: e.target.value }))}
+                                                            className="w-full bg-gray-700 border border-gray-600 rounded-lg px-2 py-1 text-xs text-white text-center focus:border-blue-500 focus:outline-none"
+                                                        />
+                                                    </div>
+                                                    <div>
+                                                        <label className="block text-2xs text-red-400 mb-1">지방(g)</label>
+                                                        <input
+                                                            type="number"
+                                                            step="any"
+                                                            value={editFrequentFoodForm.fat}
+                                                            onChange={(e) => setEditFrequentFoodForm(prev => ({ ...prev, fat: e.target.value }))}
+                                                            className="w-full bg-gray-700 border border-gray-600 rounded-lg px-2 py-1 text-xs text-white text-center focus:border-blue-500 focus:outline-none"
+                                                        />
+                                                    </div>
+                                                </div>
+                                                <div className="flex justify-end gap-1.5 pt-1">
+                                                    <button
+                                                        type="button"
+                                                        onClick={handleCancelEditFrequentFood}
+                                                        className="bg-gray-600 hover:bg-gray-500 text-white text-xs px-3 py-1.5 rounded-lg transition-colors"
+                                                    >
+                                                        취소
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleSaveEditFrequentFood(idx)}
+                                                        className="bg-green-600 hover:bg-green-500 text-white text-xs px-3 py-1.5 rounded-lg font-semibold transition-colors shadow-sm"
+                                                    >
+                                                        저장
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        );
+                                    }
+
                                     return (
                                         <div 
                                             key={idx} 
@@ -1669,6 +1796,14 @@ const DietPlanDisplay: React.FC<DietPlanDisplayProps> = ({
                                                     title="이 음식만 식단에 바로 추가"
                                                 >
                                                     추가
+                                                </button>
+                                                <button 
+                                                    type="button"
+                                                    onClick={() => handleStartEditFrequentFood(idx, food)}
+                                                    className="bg-amber-600 hover:bg-amber-500 text-white text-xs px-2.5 py-1.5 rounded-lg font-semibold transition-transform active:scale-95 shadow-sm"
+                                                    title="자주 먹는 음식 정보 수정"
+                                                >
+                                                    수정
                                                 </button>
                                                 <button 
                                                     type="button"

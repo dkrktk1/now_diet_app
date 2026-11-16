@@ -161,7 +161,8 @@ export const loadWeightHistory = (userId: string): Promise<WeightEntry[] | null>
 
 // --- Frequent Foods ---
 export const saveFrequentFoods = async (userId: string, foods: any[]) => {
-    await db.ref(`users/${userId}/frequentFoods`).set(foods);
+    const sanitizedFoods = JSON.parse(JSON.stringify(foods));
+    await db.ref(`users/${userId}/frequentFoods`).set(sanitizedFoods);
 };
 export const loadFrequentFoods = (userId: string): Promise<any[] | null> => {
     return getData(`users/${userId}/frequentFoods`);
