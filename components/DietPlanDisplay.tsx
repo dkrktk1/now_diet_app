@@ -32,6 +32,7 @@ interface DietPlanDisplayProps {
 interface EditableMealCardProps {
     adminMeal: Meal;
     userMeal: Meal;
+    pairedSnackMeal?: Meal;
     mealIndex: number;
     isExpanded: boolean;
     onToggleExpand: () => void;
@@ -276,6 +277,7 @@ interface MealMacroSummaryProps {
     current: any;
     target: any;
     isSummary?: boolean;
+    isSnack?: boolean;
     isEditing?: boolean;
     editCalories?: string;
     editCarbs?: string;
@@ -292,6 +294,7 @@ const MealMacroSummary: React.FC<MealMacroSummaryProps> = ({
     current, 
     target, 
     isSummary = false,
+    isSnack = false,
     isEditing = false,
     editCalories,
     editCarbs,
@@ -325,51 +328,58 @@ const MealMacroSummary: React.FC<MealMacroSummaryProps> = ({
     const fatPercent = targetFat > 0 ? Math.min((currentFat / targetFat) * 100, 100) : 0;
     const fatRawPercent = targetFat > 0 ? formatNumber((currentFat / targetFat) * 100) : 0;
 
+    const totalSnackMacros = currentCarbs + currentProtein + currentFat;
+    const snackCarbsBarWidth = totalSnackMacros > 0 ? Math.round((currentCarbs / totalSnackMacros) * 100) : 0;
+    const snackProteinBarWidth = totalSnackMacros > 0 ? Math.round((currentProtein / totalSnackMacros) * 100) : 0;
+    const snackFatBarWidth = totalSnackMacros > 0 ? Math.round((currentFat / totalSnackMacros) * 100) : 0;
+
     return (
         <div className={`bg-[#2a2a2a] ${isSummary ? 'p-3 sm:p-5 mb-2.5 sm:mb-5' : 'p-2.5 sm:p-4 mb-0'} rounded-xl sm:rounded-2xl text-white shadow-md border border-gray-700/50 relative`}>
-            {/* Calories Header with Right-Side Action (수정 / 저장 버튼) */}
-            <div className={`flex items-center justify-between gap-1.5 sm:gap-3 ${isSummary ? 'mb-1.5 sm:mb-2' : 'mb-2 sm:mb-3'}`}>
-                {/* Spacer on left for desktop centering when headerAction exists */}
-                <div className={`${headerAction ? 'hidden sm:block sm:w-20 lg:w-24' : 'hidden'} shrink-0`}></div>
+            {/* Calories Header with Right-Side Action (수정 / 저장 버튼) - Hidden for Snack cards */}
+            {!isSnack && (
+                <div className={`flex items-center justify-between gap-1.5 sm:gap-3 ${isSummary ? 'mb-1.5 sm:mb-2' : 'mb-2 sm:mb-3'}`}>
+                    {/* Spacer on left for desktop centering when headerAction exists */}
+                    <div className={`${headerAction ? 'hidden sm:block sm:w-20 lg:w-24' : 'hidden'} shrink-0`}></div>
 
-                {/* Center: Calories Info (1 single line on mobile) */}
-                <div className="flex-1 flex items-center justify-center gap-1 sm:gap-2 text-xs min-[380px]:text-sm sm:text-lg font-bold text-center whitespace-nowrap overflow-hidden">
-                    <span className="text-orange-500 text-sm sm:text-xl shrink-0">🔥</span>
-                    <span className="truncate">
-                        {isSummary ? '총 섭취 ' : '섭취 '}{formatNumber(currentCalories)} / 
-                    </span>
-                    {isEditing ? (
-                        <div className="inline-flex items-center gap-1 bg-gray-900 border border-blue-500 rounded-md px-1.5 py-0.5 shadow-inner shrink-0">
-                            <span className="text-blue-400 text-[10px] sm:text-sm font-semibold">총 권장:</span>
-                            <input
-                                type="number"
-                                value={editCalories ?? ''}
-                                onChange={(e) => onCaloriesChange?.(e.target.value)}
-                                placeholder="0"
-                                className="w-14 sm:w-24 bg-transparent text-center font-black text-white text-xs sm:text-lg focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                                autoFocus
-                            />
-                            <span className="text-gray-400 text-[10px] sm:text-sm">kcal</span>
-                        </div>
-                    ) : (
+                    {/* Center: Calories Info (1 single line on mobile) */}
+                    <div className="flex-1 flex items-center justify-center gap-1 sm:gap-2 text-xs min-[380px]:text-sm sm:text-lg font-bold text-center whitespace-nowrap overflow-hidden">
+                        <span className="text-orange-500 text-sm sm:text-xl shrink-0">🔥</span>
                         <span className="truncate">
-                            {isSummary ? '총 권장 ' : '권장 '}{formatNumber(targetCalories)}kcal
+                            {isSummary ? '총 섭취 ' : '섭취 '}{formatNumber(currentCalories)} / 
                         </span>
-                    )}
-                    {targetCalories > 0 && (
-                        <span className="text-gray-400 ml-0.5 text-[11px] sm:text-base shrink-0">({caloriesRawPercent}%)</span>
+                        {isEditing ? (
+                            <div className="inline-flex items-center gap-1 bg-gray-900 border border-blue-500 rounded-md px-1.5 py-0.5 shadow-inner shrink-0">
+                                <span className="text-blue-400 text-[10px] sm:text-sm font-semibold">총 권장:</span>
+                                <input
+                                    type="number"
+                                    value={editCalories ?? ''}
+                                    onChange={(e) => onCaloriesChange?.(e.target.value)}
+                                    placeholder="0"
+                                    className="w-14 sm:w-24 bg-transparent text-center font-black text-white text-xs sm:text-lg focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                    autoFocus
+                                />
+                                <span className="text-gray-400 text-[10px] sm:text-sm">kcal</span>
+                            </div>
+                        ) : (
+                            <span className="truncate">
+                                {isSummary ? '총 권장 ' : '권장 '}{formatNumber(targetCalories)}kcal
+                            </span>
+                        )}
+                        {targetCalories > 0 && (
+                            <span className="text-gray-400 ml-0.5 text-[11px] sm:text-base shrink-0">({caloriesRawPercent}%)</span>
+                        )}
+                    </div>
+
+                    {/* Right: Header Action (수정 / 저장 버튼 등) on same line */}
+                    {headerAction && (
+                        <div className="shrink-0 flex items-center">
+                            {headerAction}
+                        </div>
                     )}
                 </div>
+            )}
 
-                {/* Right: Header Action (수정 / 저장 버튼 등) on same line */}
-                {headerAction && (
-                    <div className="shrink-0 flex items-center">
-                        {headerAction}
-                    </div>
-                )}
-            </div>
-
-            {isSummary && (
+            {isSummary && !isSnack && (
                 <div className="mb-2 sm:mb-4 px-1 sm:px-6">
                     <div className="w-full bg-[#3a3a3a] rounded-full h-2 sm:h-2.5 mb-1.5 overflow-hidden">
                         <div className={`h-full rounded-full transition-all duration-500 ${isOverCalories ? 'bg-red-500' : 'bg-blue-500'}`} style={{ width: `${caloriesPercent}%` }}></div>
@@ -403,7 +413,7 @@ const MealMacroSummary: React.FC<MealMacroSummaryProps> = ({
                 <div className="flex flex-col items-center">
                     <span className="text-xs sm:text-sm font-semibold mb-1 sm:mb-2 text-gray-100 whitespace-nowrap">탄수화물</span>
                     <div className="w-full bg-[#3a3a3a] rounded-full h-1.5 mb-1.5 sm:mb-2 overflow-hidden">
-                        <div className="bg-yellow-400 h-full rounded-full transition-all duration-500" style={{ width: `${carbsPercent}%` }}></div>
+                        <div className="bg-yellow-400 h-full rounded-full transition-all duration-500" style={{ width: `${isSnack ? snackCarbsBarWidth : carbsPercent}%` }}></div>
                     </div>
                     {isEditing ? (
                         <div className="flex flex-col items-center gap-0.5 sm:gap-1 w-full">
@@ -422,6 +432,10 @@ const MealMacroSummary: React.FC<MealMacroSummaryProps> = ({
                                 <span className="text-[9px] sm:text-xs text-gray-400">g</span>
                             </div>
                         </div>
+                    ) : isSnack ? (
+                        <span className="text-[10px] min-[380px]:text-[11px] sm:text-sm font-bold text-gray-100 whitespace-nowrap leading-tight">
+                            {formatNumber(currentCarbs)}g
+                        </span>
                     ) : (
                         <span className="text-[10px] min-[380px]:text-[11px] sm:text-sm font-bold text-gray-100 whitespace-nowrap leading-tight">
                             {formatNumber(currentCarbs)} / {formatNumber(targetCarbs)}g <span className="text-gray-400 font-normal ml-0.5">({carbsRawPercent}%)</span>
@@ -432,7 +446,7 @@ const MealMacroSummary: React.FC<MealMacroSummaryProps> = ({
                 <div className="flex flex-col items-center">
                     <span className="text-xs sm:text-sm font-semibold mb-1 sm:mb-2 text-gray-100 whitespace-nowrap">단백질</span>
                     <div className="w-full bg-[#3a3a3a] rounded-full h-1.5 mb-1.5 sm:mb-2 overflow-hidden">
-                        <div className="bg-green-500 h-full rounded-full transition-all duration-500" style={{ width: `${proteinPercent}%` }}></div>
+                        <div className="bg-green-500 h-full rounded-full transition-all duration-500" style={{ width: `${isSnack ? snackProteinBarWidth : proteinPercent}%` }}></div>
                     </div>
                     {isEditing ? (
                         <div className="flex flex-col items-center gap-0.5 sm:gap-1 w-full">
@@ -451,6 +465,10 @@ const MealMacroSummary: React.FC<MealMacroSummaryProps> = ({
                                 <span className="text-[9px] sm:text-xs text-gray-400">g</span>
                             </div>
                         </div>
+                    ) : isSnack ? (
+                        <span className="text-[10px] min-[380px]:text-[11px] sm:text-sm font-bold text-gray-100 whitespace-nowrap leading-tight">
+                            {formatNumber(currentProtein)}g
+                        </span>
                     ) : (
                         <span className="text-[10px] min-[380px]:text-[11px] sm:text-sm font-bold text-gray-100 whitespace-nowrap leading-tight">
                             {formatNumber(currentProtein)} / {formatNumber(targetProtein)}g <span className="text-gray-400 font-normal ml-0.5">({proteinRawPercent}%)</span>
@@ -461,7 +479,7 @@ const MealMacroSummary: React.FC<MealMacroSummaryProps> = ({
                 <div className="flex flex-col items-center">
                     <span className="text-xs sm:text-sm font-semibold mb-1 sm:mb-2 text-gray-100 whitespace-nowrap">지방</span>
                     <div className="w-full bg-[#3a3a3a] rounded-full h-1.5 mb-1.5 sm:mb-2 overflow-hidden">
-                        <div className="bg-red-500 h-full rounded-full transition-all duration-500" style={{ width: `${fatPercent}%` }}></div>
+                        <div className="bg-red-500 h-full rounded-full transition-all duration-500" style={{ width: `${isSnack ? snackFatBarWidth : fatPercent}%` }}></div>
                     </div>
                     {isEditing ? (
                         <div className="flex flex-col items-center gap-0.5 sm:gap-1 w-full">
@@ -480,6 +498,10 @@ const MealMacroSummary: React.FC<MealMacroSummaryProps> = ({
                                 <span className="text-[9px] sm:text-xs text-gray-400">g</span>
                             </div>
                         </div>
+                    ) : isSnack ? (
+                        <span className="text-[10px] min-[380px]:text-[11px] sm:text-sm font-bold text-gray-100 whitespace-nowrap leading-tight">
+                            {formatNumber(currentFat)}g
+                        </span>
                     ) : (
                         <span className="text-[10px] min-[380px]:text-[11px] sm:text-sm font-bold text-gray-100 whitespace-nowrap leading-tight">
                             {formatNumber(currentFat)} / {formatNumber(targetFat)}g <span className="text-gray-400 font-normal ml-0.5">({fatRawPercent}%)</span>
@@ -510,7 +532,7 @@ const MealMacroSummary: React.FC<MealMacroSummaryProps> = ({
 import { FoodSearchModal } from './FoodSearchModal';
 
 const EditableMealCard: React.FC<EditableMealCardProps> = ({ 
-    adminMeal, userMeal, mealIndex, isExpanded, onToggleExpand, 
+    adminMeal, userMeal, pairedSnackMeal, mealIndex, isExpanded, onToggleExpand, 
     onAdminMealChange, onAdminMacroChange, onAdminMenuChange,
     onUserMealChange, onUserMacroChange, onUserMenuChange,
     userRole, userDiet, onSaveMeal, onClearUserMeal,
@@ -529,6 +551,24 @@ const EditableMealCard: React.FC<EditableMealCardProps> = ({
         '저녁': '식사3'
     };
     const displayName = mealNameMap[adminMeal.name] || adminMeal.name;
+    const isSnack = displayName.startsWith('간식');
+
+    const snackCalories = !isSnack && pairedSnackMeal ? (Number(pairedSnackMeal.calories) || 0) : 0;
+    const snackCarbs = !isSnack && pairedSnackMeal ? (Number(pairedSnackMeal.macros?.carbs) || 0) : 0;
+    const snackProtein = !isSnack && pairedSnackMeal ? (Number(pairedSnackMeal.macros?.protein) || 0) : 0;
+    const snackFat = !isSnack && pairedSnackMeal ? (Number(pairedSnackMeal.macros?.fat) || 0) : 0;
+
+    const displayUserMeal: Meal = !isSnack && pairedSnackMeal
+        ? {
+              ...userMeal,
+              calories: Math.round(((Number(userMeal.calories) || 0) + snackCalories) * 10) / 10,
+              macros: {
+                  carbs: Math.round(((Number(userMeal.macros?.carbs) || 0) + snackCarbs) * 10) / 10,
+                  protein: Math.round(((Number(userMeal.macros?.protein) || 0) + snackProtein) * 10) / 10,
+                  fat: Math.round(((Number(userMeal.macros?.fat) || 0) + snackFat) * 10) / 10,
+              },
+          }
+        : userMeal;
 
     const handleSearchComplete = (foods: any[]) => {
         if (searchTarget === 'admin') {
@@ -570,120 +610,159 @@ const EditableMealCard: React.FC<EditableMealCardProps> = ({
 
             {/* Meal Summary Progress Bars - Always visible */}
             <div className="mb-2 sm:mb-3">
-                <MealMacroSummary current={userMeal} target={adminMeal} />
+                <MealMacroSummary current={displayUserMeal} target={adminMeal} isSnack={isSnack} />
             </div>
 
             <div 
               id={contentId}
               className={`transition-all duration-500 ease-in-out overflow-hidden ${isExpanded ? 'max-h-[2000px] opacity-100' : 'max-h-0 opacity-0'}`}
             >
-                {/* Combined Target and Actual Intake - Grid Layout for Mobile (1-line labels) */}
-                <div className="bg-gray-900/80 rounded-lg border border-gray-700 p-2 sm:p-3 mb-2.5 sm:mb-4">
-                    {/* Header */}
-                    <div className="grid grid-cols-[75px_1fr_1fr] sm:grid-cols-[90px_1fr_1fr] gap-1.5 sm:gap-3 mb-1.5 sm:mb-2 pb-1.5 border-b border-gray-700 text-xs sm:text-sm font-semibold text-center items-center">
-                        <div className="text-left text-gray-400 whitespace-nowrap pl-1">구분</div>
-                        <div className="text-blue-300 whitespace-nowrap">권장 목표</div>
-                        <div className="text-green-400 whitespace-nowrap">실제 섭취</div>
-                    </div>
+                {/* Combined Target and Actual Intake - Shown only for Meals (식사1, 식사2, 식사3), hidden for Snacks */}
+                {!isSnack && (
+                    <div className="bg-gray-900/80 rounded-lg border border-gray-700 p-2 sm:p-3 mb-2.5 sm:mb-4">
+                        {/* Header */}
+                        <div className="grid grid-cols-[75px_1fr_1fr] sm:grid-cols-[90px_1fr_1fr] gap-1.5 sm:gap-3 mb-1.5 sm:mb-2 pb-1.5 border-b border-gray-700 text-xs sm:text-sm font-semibold text-center items-center">
+                            <div className="text-left text-gray-400 whitespace-nowrap pl-1">구분</div>
+                            <div className="text-blue-300 whitespace-nowrap">권장 목표</div>
+                            <div className="text-green-400 whitespace-nowrap">실제 섭취</div>
+                        </div>
 
-                    {/* Calories */}
-                    <div className="grid grid-cols-[75px_1fr_1fr] sm:grid-cols-[90px_1fr_1fr] gap-1.5 sm:gap-3 items-center mb-1.5 sm:mb-2">
-                        <div className="text-xs sm:text-sm font-medium text-gray-300 whitespace-nowrap pl-1">칼로리(kcal)</div>
-                        <div className="flex items-center justify-center">
-                            {isAdmin && (
-                                <button type="button" onClick={() => onAdminMealChange(mealIndex, 'calories', String(Math.max(0, (adminMeal.calories || 0) - 10)))} className="text-gray-400 hover:text-blue-400 p-0.5 sm:p-1 shrink-0">
-                                    <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M20 12H4"></path></svg>
-                                </button>
-                            )}
-                            <input 
-                                type={isAdmin ? "number" : "text"}
-                                value={isAdmin ? formatInputNumber(adminMeal.calories) : formatNumber(adminMeal.calories)}
-                                onChange={(e) => onAdminMealChange(mealIndex, 'calories', e.target.value)}
-                                placeholder="0"
-                                disabled={!isAdmin}
-                                className={`w-full min-w-[28px] text-center bg-transparent border-b border-gray-600 py-0.5 px-1 text-xs sm:text-base [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${!isAdmin ? 'cursor-default' : 'focus:border-blue-500 hover:bg-gray-800'}`}
-                            />
-                            {isAdmin && (
-                                <button type="button" onClick={() => onAdminMealChange(mealIndex, 'calories', String((adminMeal.calories || 0) + 10))} className="text-gray-400 hover:text-blue-400 p-0.5 sm:p-1 shrink-0">
-                                    <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4"></path></svg>
-                                </button>
-                            )}
+                        {/* Calories */}
+                        <div className="grid grid-cols-[75px_1fr_1fr] sm:grid-cols-[90px_1fr_1fr] gap-1.5 sm:gap-3 items-center mb-1.5 sm:mb-2">
+                            <div className="text-xs sm:text-sm font-medium text-gray-300 whitespace-nowrap pl-1">칼로리(kcal)</div>
+                            <div className="flex items-center justify-center">
+                                {isAdmin && (
+                                    <button type="button" onClick={() => onAdminMealChange(mealIndex, 'calories', String(Math.max(0, (adminMeal.calories || 0) - 10)))} className="text-gray-400 hover:text-blue-400 p-0.5 sm:p-1 shrink-0">
+                                        <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M20 12H4"></path></svg>
+                                    </button>
+                                )}
+                                <input 
+                                    type={isAdmin ? "number" : "text"}
+                                    value={isAdmin ? formatInputNumber(adminMeal.calories) : formatNumber(adminMeal.calories)}
+                                    onChange={(e) => onAdminMealChange(mealIndex, 'calories', e.target.value)}
+                                    placeholder="0"
+                                    disabled={!isAdmin}
+                                    className={`w-full min-w-[28px] text-center bg-transparent border-b border-gray-600 py-0.5 px-1 text-xs sm:text-base [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${!isAdmin ? 'cursor-default' : 'focus:border-blue-500 hover:bg-gray-800'}`}
+                                />
+                                {isAdmin && (
+                                    <button type="button" onClick={() => onAdminMealChange(mealIndex, 'calories', String((adminMeal.calories || 0) + 10))} className="text-gray-400 hover:text-blue-400 p-0.5 sm:p-1 shrink-0">
+                                        <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4"></path></svg>
+                                    </button>
+                                )}
+                            </div>
+                            <div>
+                                <input 
+                                    type={isAdmin ? "number" : "text"}
+                                    value={isAdmin ? formatInputNumber(displayUserMeal.calories) : formatNumber(displayUserMeal.calories)}
+                                    onChange={(e) => {
+                                        const rawVal = Number(e.target.value) || 0;
+                                        const mealOnlyVal = Math.max(0, Math.round((rawVal - snackCalories) * 10) / 10);
+                                        onUserMealChange(mealIndex, 'calories', String(mealOnlyVal));
+                                    }}
+                                    placeholder="0"
+                                    disabled={!isAdmin}
+                                    className={`w-full text-center bg-transparent border-b border-gray-600 py-0.5 px-1 text-xs sm:text-base [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${!isAdmin ? 'cursor-default' : 'focus:border-green-500 hover:bg-gray-800'}`}
+                                />
+                            </div>
                         </div>
-                        <div>
-                            <input 
-                                type={isAdmin ? "number" : "text"}
-                                value={isAdmin ? formatInputNumber(userMeal.calories) : formatNumber(userMeal.calories)}
-                                onChange={(e) => onUserMealChange(mealIndex, 'calories', e.target.value)}
-                                placeholder="0"
-                                disabled={!isAdmin}
-                                className={`w-full text-center bg-transparent border-b border-gray-600 py-0.5 px-1 text-xs sm:text-base [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${!isAdmin ? 'cursor-default' : 'focus:border-green-500 hover:bg-gray-800'}`}
-                            />
-                        </div>
-                    </div>
 
-                    {/* Carbs */}
-                    <div className="grid grid-cols-[75px_1fr_1fr] sm:grid-cols-[90px_1fr_1fr] gap-1.5 sm:gap-3 items-center mb-1.5 sm:mb-2">
-                        <div className="text-xs sm:text-sm font-medium text-yellow-400/90 whitespace-nowrap pl-1">탄수화물(g)</div>
-                        <div className="flex items-center justify-center">
-                            {isAdmin && (
-                                <button type="button" onClick={() => onAdminMacroChange(mealIndex, 'carbs', String(Math.max(0, (adminMeal.macros.carbs || 0) - 1)))} className="text-gray-400 hover:text-blue-400 p-0.5 sm:p-1 shrink-0">
-                                    <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M20 12H4"></path></svg>
-                                </button>
-                            )}
-                            <input type={isAdmin ? "number" : "text"} value={isAdmin ? formatInputNumber(adminMeal.macros.carbs) : formatNumber(adminMeal.macros.carbs)} onChange={e => onAdminMacroChange(mealIndex, 'carbs', e.target.value)} placeholder="0" disabled={!isAdmin} className={`w-full min-w-[28px] text-center bg-transparent border-b border-gray-600 py-0.5 px-1 text-xs sm:text-base [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${!isAdmin ? 'cursor-default' : 'focus:border-blue-500 hover:bg-gray-800'}`}/>
-                            {isAdmin && (
-                                <button type="button" onClick={() => onAdminMacroChange(mealIndex, 'carbs', String((adminMeal.macros.carbs || 0) + 1))} className="text-gray-400 hover:text-blue-400 p-0.5 sm:p-1 shrink-0">
-                                    <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4"></path></svg>
-                                </button>
-                            )}
+                        {/* Carbs */}
+                        <div className="grid grid-cols-[75px_1fr_1fr] sm:grid-cols-[90px_1fr_1fr] gap-1.5 sm:gap-3 items-center mb-1.5 sm:mb-2">
+                            <div className="text-xs sm:text-sm font-medium text-yellow-400/90 whitespace-nowrap pl-1">탄수화물(g)</div>
+                            <div className="flex items-center justify-center">
+                                {isAdmin && (
+                                    <button type="button" onClick={() => onAdminMacroChange(mealIndex, 'carbs', String(Math.max(0, (adminMeal.macros.carbs || 0) - 1)))} className="text-gray-400 hover:text-blue-400 p-0.5 sm:p-1 shrink-0">
+                                        <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M20 12H4"></path></svg>
+                                    </button>
+                                )}
+                                <input type={isAdmin ? "number" : "text"} value={isAdmin ? formatInputNumber(adminMeal.macros.carbs) : formatNumber(adminMeal.macros.carbs)} onChange={e => onAdminMacroChange(mealIndex, 'carbs', e.target.value)} placeholder="0" disabled={!isAdmin} className={`w-full min-w-[28px] text-center bg-transparent border-b border-gray-600 py-0.5 px-1 text-xs sm:text-base [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${!isAdmin ? 'cursor-default' : 'focus:border-blue-500 hover:bg-gray-800'}`}/>
+                                {isAdmin && (
+                                    <button type="button" onClick={() => onAdminMacroChange(mealIndex, 'carbs', String((adminMeal.macros.carbs || 0) + 1))} className="text-gray-400 hover:text-blue-400 p-0.5 sm:p-1 shrink-0">
+                                        <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4"></path></svg>
+                                    </button>
+                                )}
+                            </div>
+                            <div>
+                                <input
+                                    type={isAdmin ? "number" : "text"}
+                                    value={isAdmin ? formatInputNumber(displayUserMeal.macros.carbs) : formatNumber(displayUserMeal.macros.carbs)}
+                                    onChange={e => {
+                                        const rawVal = Number(e.target.value) || 0;
+                                        const mealOnlyVal = Math.max(0, Math.round((rawVal - snackCarbs) * 10) / 10);
+                                        onUserMacroChange(mealIndex, 'carbs', String(mealOnlyVal));
+                                    }}
+                                    placeholder="0"
+                                    disabled={!isAdmin}
+                                    className={`w-full text-center bg-transparent border-b border-gray-600 py-0.5 px-1 text-xs sm:text-base [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${!isAdmin ? 'cursor-default' : 'focus:border-green-500 hover:bg-gray-800'}`}
+                                />
+                            </div>
                         </div>
-                        <div>
-                            <input type={isAdmin ? "number" : "text"} value={isAdmin ? formatInputNumber(userMeal.macros.carbs) : formatNumber(userMeal.macros.carbs)} onChange={e => onUserMacroChange(mealIndex, 'carbs', e.target.value)} placeholder="0" disabled={!isAdmin} className={`w-full text-center bg-transparent border-b border-gray-600 py-0.5 px-1 text-xs sm:text-base [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${!isAdmin ? 'cursor-default' : 'focus:border-green-500 hover:bg-gray-800'}`}/>
-                        </div>
-                    </div>
 
-                    {/* Protein */}
-                    <div className="grid grid-cols-[75px_1fr_1fr] sm:grid-cols-[90px_1fr_1fr] gap-1.5 sm:gap-3 items-center mb-1.5 sm:mb-2">
-                        <div className="text-xs sm:text-sm font-medium text-green-400/90 whitespace-nowrap pl-1">단백질(g)</div>
-                        <div className="flex items-center justify-center">
-                            {isAdmin && (
-                                <button type="button" onClick={() => onAdminMacroChange(mealIndex, 'protein', String(Math.max(0, (adminMeal.macros.protein || 0) - 1)))} className="text-gray-400 hover:text-blue-400 p-0.5 sm:p-1 shrink-0">
-                                    <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M20 12H4"></path></svg>
-                                </button>
-                            )}
-                            <input type={isAdmin ? "number" : "text"} value={isAdmin ? formatInputNumber(adminMeal.macros.protein) : formatNumber(adminMeal.macros.protein)} onChange={e => onAdminMacroChange(mealIndex, 'protein', e.target.value)} placeholder="0" disabled={!isAdmin} className={`w-full min-w-[28px] text-center bg-transparent border-b border-gray-600 py-0.5 px-1 text-xs sm:text-base [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${!isAdmin ? 'cursor-default' : 'focus:border-blue-500 hover:bg-gray-800'}`}/>
-                            {isAdmin && (
-                                <button type="button" onClick={() => onAdminMacroChange(mealIndex, 'protein', String((adminMeal.macros.protein || 0) + 1))} className="text-gray-400 hover:text-blue-400 p-0.5 sm:p-1 shrink-0">
-                                    <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4"></path></svg>
-                                </button>
-                            )}
+                        {/* Protein */}
+                        <div className="grid grid-cols-[75px_1fr_1fr] sm:grid-cols-[90px_1fr_1fr] gap-1.5 sm:gap-3 items-center mb-1.5 sm:mb-2">
+                            <div className="text-xs sm:text-sm font-medium text-green-400/90 whitespace-nowrap pl-1">단백질(g)</div>
+                            <div className="flex items-center justify-center">
+                                {isAdmin && (
+                                    <button type="button" onClick={() => onAdminMacroChange(mealIndex, 'protein', String(Math.max(0, (adminMeal.macros.protein || 0) - 1)))} className="text-gray-400 hover:text-blue-400 p-0.5 sm:p-1 shrink-0">
+                                        <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M20 12H4"></path></svg>
+                                    </button>
+                                )}
+                                <input type={isAdmin ? "number" : "text"} value={isAdmin ? formatInputNumber(adminMeal.macros.protein) : formatNumber(adminMeal.macros.protein)} onChange={e => onAdminMacroChange(mealIndex, 'protein', e.target.value)} placeholder="0" disabled={!isAdmin} className={`w-full min-w-[28px] text-center bg-transparent border-b border-gray-600 py-0.5 px-1 text-xs sm:text-base [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${!isAdmin ? 'cursor-default' : 'focus:border-blue-500 hover:bg-gray-800'}`}/>
+                                {isAdmin && (
+                                    <button type="button" onClick={() => onAdminMacroChange(mealIndex, 'protein', String((adminMeal.macros.protein || 0) + 1))} className="text-gray-400 hover:text-blue-400 p-0.5 sm:p-1 shrink-0">
+                                        <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4"></path></svg>
+                                    </button>
+                                )}
+                            </div>
+                            <div>
+                                <input
+                                    type={isAdmin ? "number" : "text"}
+                                    value={isAdmin ? formatInputNumber(displayUserMeal.macros.protein) : formatNumber(displayUserMeal.macros.protein)}
+                                    onChange={e => {
+                                        const rawVal = Number(e.target.value) || 0;
+                                        const mealOnlyVal = Math.max(0, Math.round((rawVal - snackProtein) * 10) / 10);
+                                        onUserMacroChange(mealIndex, 'protein', String(mealOnlyVal));
+                                    }}
+                                    placeholder="0"
+                                    disabled={!isAdmin}
+                                    className={`w-full text-center bg-transparent border-b border-gray-600 py-0.5 px-1 text-xs sm:text-base [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${!isAdmin ? 'cursor-default' : 'focus:border-green-500 hover:bg-gray-800'}`}
+                                />
+                            </div>
                         </div>
-                        <div>
-                            <input type={isAdmin ? "number" : "text"} value={isAdmin ? formatInputNumber(userMeal.macros.protein) : formatNumber(userMeal.macros.protein)} onChange={e => onUserMacroChange(mealIndex, 'protein', e.target.value)} placeholder="0" disabled={!isAdmin} className={`w-full text-center bg-transparent border-b border-gray-600 py-0.5 px-1 text-xs sm:text-base [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${!isAdmin ? 'cursor-default' : 'focus:border-green-500 hover:bg-gray-800'}`}/>
-                        </div>
-                    </div>
 
-                    {/* Fat */}
-                    <div className="grid grid-cols-[75px_1fr_1fr] sm:grid-cols-[90px_1fr_1fr] gap-1.5 sm:gap-3 items-center">
-                        <div className="text-xs sm:text-sm font-medium text-red-400/90 whitespace-nowrap pl-1">지방(g)</div>
-                        <div className="flex items-center justify-center">
-                            {isAdmin && (
-                                <button type="button" onClick={() => onAdminMacroChange(mealIndex, 'fat', String(Math.max(0, (adminMeal.macros.fat || 0) - 1)))} className="text-gray-400 hover:text-blue-400 p-0.5 sm:p-1 shrink-0">
-                                    <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M20 12H4"></path></svg>
-                                </button>
-                            )}
-                            <input type={isAdmin ? "number" : "text"} value={isAdmin ? formatInputNumber(adminMeal.macros.fat) : formatNumber(adminMeal.macros.fat)} onChange={e => onAdminMacroChange(mealIndex, 'fat', e.target.value)} placeholder="0" disabled={!isAdmin} className={`w-full min-w-[28px] text-center bg-transparent border-b border-gray-600 py-0.5 px-1 text-xs sm:text-base [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${!isAdmin ? 'cursor-default' : 'focus:border-blue-500 hover:bg-gray-800'}`}/>
-                            {isAdmin && (
-                                <button type="button" onClick={() => onAdminMacroChange(mealIndex, 'fat', String((adminMeal.macros.fat || 0) + 1))} className="text-gray-400 hover:text-blue-400 p-0.5 sm:p-1 shrink-0">
-                                    <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4"></path></svg>
-                                </button>
-                            )}
-                        </div>
-                        <div>
-                            <input type={isAdmin ? "number" : "text"} value={isAdmin ? formatInputNumber(userMeal.macros.fat) : formatNumber(userMeal.macros.fat)} onChange={e => onUserMacroChange(mealIndex, 'fat', e.target.value)} placeholder="0" disabled={!isAdmin} className={`w-full text-center bg-transparent border-b border-gray-600 py-0.5 px-1 text-xs sm:text-base [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${!isAdmin ? 'cursor-default' : 'focus:border-green-500 hover:bg-gray-800'}`}/>
+                        {/* Fat */}
+                        <div className="grid grid-cols-[75px_1fr_1fr] sm:grid-cols-[90px_1fr_1fr] gap-1.5 sm:gap-3 items-center">
+                            <div className="text-xs sm:text-sm font-medium text-red-400/90 whitespace-nowrap pl-1">지방(g)</div>
+                            <div className="flex items-center justify-center">
+                                {isAdmin && (
+                                    <button type="button" onClick={() => onAdminMacroChange(mealIndex, 'fat', String(Math.max(0, (adminMeal.macros.fat || 0) - 1)))} className="text-gray-400 hover:text-blue-400 p-0.5 sm:p-1 shrink-0">
+                                        <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M20 12H4"></path></svg>
+                                    </button>
+                                )}
+                                <input type={isAdmin ? "number" : "text"} value={isAdmin ? formatInputNumber(adminMeal.macros.fat) : formatNumber(adminMeal.macros.fat)} onChange={e => onAdminMacroChange(mealIndex, 'fat', e.target.value)} placeholder="0" disabled={!isAdmin} className={`w-full min-w-[28px] text-center bg-transparent border-b border-gray-600 py-0.5 px-1 text-xs sm:text-base [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${!isAdmin ? 'cursor-default' : 'focus:border-blue-500 hover:bg-gray-800'}`}/>
+                                {isAdmin && (
+                                    <button type="button" onClick={() => onAdminMacroChange(mealIndex, 'fat', String((adminMeal.macros.fat || 0) + 1))} className="text-gray-400 hover:text-blue-400 p-0.5 sm:p-1 shrink-0">
+                                        <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4"></path></svg>
+                                    </button>
+                                )}
+                            </div>
+                            <div>
+                                <input
+                                    type={isAdmin ? "number" : "text"}
+                                    value={isAdmin ? formatInputNumber(displayUserMeal.macros.fat) : formatNumber(displayUserMeal.macros.fat)}
+                                    onChange={e => {
+                                        const rawVal = Number(e.target.value) || 0;
+                                        const mealOnlyVal = Math.max(0, Math.round((rawVal - snackFat) * 10) / 10);
+                                        onUserMacroChange(mealIndex, 'fat', String(mealOnlyVal));
+                                    }}
+                                    placeholder="0"
+                                    disabled={!isAdmin}
+                                    className={`w-full text-center bg-transparent border-b border-gray-600 py-0.5 px-1 text-xs sm:text-base [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${!isAdmin ? 'cursor-default' : 'focus:border-green-500 hover:bg-gray-800'}`}
+                                />
+                            </div>
                         </div>
                     </div>
-                </div>
+                )}
 
                 <div className="flex flex-col lg:flex-row gap-2.5 sm:gap-4">
                     {/* Admin Menu Input */}
@@ -827,6 +906,12 @@ const DietPlanDisplay: React.FC<DietPlanDisplayProps> = ({
                 return {
                     ...meal,
                     name: mealName,
+                    calories: 0,
+                    macros: {
+                        protein: 0,
+                        carbs: 0,
+                        fat: 0
+                    }
                 };
             }
             return {
@@ -1063,11 +1148,12 @@ const DietPlanDisplay: React.FC<DietPlanDisplayProps> = ({
     }, [weightForDate]);
     
     const calculateTotals = (meals: Meal[]) => {
-        const totalCalories = meals.reduce((sum, meal) => sum + Number(meal.calories || 0), 0);
-        const totalMacros = meals.reduce((sum, meal) => ({
-            protein: sum.protein + Number(meal.macros.protein || 0),
-            carbs: sum.carbs + Number(meal.macros.carbs || 0),
-            fat: sum.fat + Number(meal.macros.fat || 0),
+        const safeMeals = Array.isArray(meals) ? meals : [];
+        const totalCalories = safeMeals.reduce((sum, meal) => sum + (Number(meal?.calories) || 0), 0);
+        const totalMacros = safeMeals.reduce((sum, meal) => ({
+            protein: sum.protein + (Number(meal?.macros?.protein) || 0),
+            carbs: sum.carbs + (Number(meal?.macros?.carbs) || 0),
+            fat: sum.fat + (Number(meal?.macros?.fat) || 0),
         }), { protein: 0, carbs: 0, fat: 0 });
         
         return { 
@@ -1083,7 +1169,8 @@ const DietPlanDisplay: React.FC<DietPlanDisplayProps> = ({
     const handleAdminMealChange = (index: number, field: string, value: string) => {
         const newMeals = [...adminDiet.meals];
         const mealToUpdate = { ...newMeals[index] };
-        if (field === 'calories') mealToUpdate.calories = Number(value) || 0;
+        const isSnack = (mealToUpdate.name || DEFAULT_MEAL_NAMES[index] || '').startsWith('간식');
+        if (field === 'calories') mealToUpdate.calories = isSnack ? 0 : (Number(value) || 0);
         else (mealToUpdate as any)[field] = value;
         newMeals[index] = mealToUpdate;
         const { totalCalories, totalMacros } = calculateTotals(newMeals);
@@ -1093,7 +1180,8 @@ const DietPlanDisplay: React.FC<DietPlanDisplayProps> = ({
     const handleAdminMacroChange = (index: number, macro: 'protein' | 'carbs' | 'fat', value: string) => {
         const newMeals = [...adminDiet.meals];
         const mealToUpdate = { ...newMeals[index], macros: { ...newMeals[index].macros }};
-        mealToUpdate.macros[macro] = Number(value) || 0;
+        const isSnack = (mealToUpdate.name || DEFAULT_MEAL_NAMES[index] || '').startsWith('간식');
+        mealToUpdate.macros[macro] = isSnack ? 0 : (Number(value) || 0);
         newMeals[index] = mealToUpdate;
         const { totalCalories, totalMacros } = calculateTotals(newMeals);
         setAdminDiet({ ...adminDiet, meals: newMeals, totalCalories, totalMacros });
@@ -1103,28 +1191,34 @@ const DietPlanDisplay: React.FC<DietPlanDisplayProps> = ({
         const newMeals = [...adminDiet.meals];
         const mealToUpdate = { ...newMeals[mealIndex] };
         mealToUpdate.menu = value;
+        const isSnack = (mealToUpdate.name || DEFAULT_MEAL_NAMES[mealIndex] || '').startsWith('간식');
         
-        // Auto-calculate meal totals from menu items
-        let mealCalories = 0;
-        let mealProtein = 0;
-        let mealCarbs = 0;
-        let mealFat = 0;
-        
-        value.forEach(item => {
-            if (item) {
-                mealCalories += Number(item.calories) || 0;
-                mealProtein += Number(item.protein) || 0;
-                mealCarbs += Number(item.carbs) || 0;
-                mealFat += Number(item.fat) || 0;
-            }
-        });
-        
-        mealToUpdate.calories = Math.round(mealCalories * 10) / 10;
-        mealToUpdate.macros = {
-            protein: Math.round(mealProtein * 10) / 10,
-            carbs: Math.round(mealCarbs * 10) / 10,
-            fat: Math.round(mealFat * 10) / 10
-        };
+        if (isSnack) {
+            mealToUpdate.calories = 0;
+            mealToUpdate.macros = { protein: 0, carbs: 0, fat: 0 };
+        } else {
+            // Auto-calculate meal totals from menu items
+            let mealCalories = 0;
+            let mealProtein = 0;
+            let mealCarbs = 0;
+            let mealFat = 0;
+            
+            value.forEach(item => {
+                if (item) {
+                    mealCalories += Number(item.calories) || 0;
+                    mealProtein += Number(item.protein) || 0;
+                    mealCarbs += Number(item.carbs) || 0;
+                    mealFat += Number(item.fat) || 0;
+                }
+            });
+            
+            mealToUpdate.calories = Math.round(mealCalories * 10) / 10;
+            mealToUpdate.macros = {
+                protein: Math.round(mealProtein * 10) / 10,
+                carbs: Math.round(mealCarbs * 10) / 10,
+                fat: Math.round(mealFat * 10) / 10
+            };
+        }
         
         newMeals[mealIndex] = mealToUpdate;
         const { totalCalories, totalMacros } = calculateTotals(newMeals);
@@ -1479,97 +1573,113 @@ const DietPlanDisplay: React.FC<DietPlanDisplayProps> = ({
 
                 {noAdminDiet && <p className="text-yellow-400 text-xs sm:text-sm mb-2.5 bg-yellow-400/10 p-2 sm:p-3 rounded-md border border-yellow-400/20">관리자가 입력한 권장 식단 정보가 없습니다.</p>}
                 
-                <MealMacroSummary 
-                    current={{ calories: userDiet.totalCalories, macros: userDiet.totalMacros }} 
-                    target={{ calories: adminDiet.totalCalories, macros: adminDiet.totalMacros }} 
-                    isSummary={true}
-                    isEditing={isEditingTargets}
-                    editCalories={targetCaloriesInput}
-                    editCarbs={targetCarbsInput}
-                    editProtein={targetProteinInput}
-                    editFat={targetFatInput}
-                    onCaloriesChange={setTargetCaloriesInput}
-                    onCarbsChange={setTargetCarbsInput}
-                    onProteinChange={setTargetProteinInput}
-                    onFatChange={setTargetFatInput}
-                    headerAction={
-                        !isEditingTargets ? (
-                            <button
-                                type="button"
-                                onClick={handleStartEditTargets}
-                                className="bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-semibold px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg shadow-sm transition-all flex items-center gap-1 active:scale-95 cursor-pointer whitespace-nowrap"
-                                title="총 권장 칼로리, 탄수화물, 단백질, 지방 수정"
-                            >
-                                <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5 sm:h-4 sm:w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                                </svg>
-                                수정
-                            </button>
-                        ) : (
-                            <div className="flex items-center gap-1 sm:gap-2">
-                                <button
-                                    type="button"
-                                    onClick={handleCancelEditTargets}
-                                    className="bg-gray-600 hover:bg-gray-500 text-white text-xs sm:text-sm font-medium px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
-                                >
-                                    취소
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={handleRequestSaveTargets}
-                                    className="bg-green-600 hover:bg-green-500 text-white text-xs sm:text-sm font-bold px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-lg shadow-sm transition-all flex items-center gap-1 active:scale-95 cursor-pointer whitespace-nowrap"
-                                >
-                                    <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5 sm:h-4 sm:w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                                    </svg>
-                                    저장
-                                </button>
-                            </div>
-                        )
-                    }
-                />
+                {(() => {
+                    const liveUserTotals = calculateTotals(userDiet.meals);
+                    return (
+                        <MealMacroSummary 
+                            current={{ calories: liveUserTotals.totalCalories, macros: liveUserTotals.totalMacros }} 
+                            target={{ calories: adminDiet.totalCalories, macros: adminDiet.totalMacros }} 
+                            isSummary={true}
+                            isEditing={isEditingTargets}
+                            editCalories={targetCaloriesInput}
+                            editCarbs={targetCarbsInput}
+                            editProtein={targetProteinInput}
+                            editFat={targetFatInput}
+                            onCaloriesChange={setTargetCaloriesInput}
+                            onCarbsChange={setTargetCarbsInput}
+                            onProteinChange={setTargetProteinInput}
+                            onFatChange={setTargetFatInput}
+                            headerAction={
+                                !isEditingTargets ? (
+                                    <button
+                                        type="button"
+                                        onClick={handleStartEditTargets}
+                                        className="bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-semibold px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg shadow-sm transition-all flex items-center gap-1 active:scale-95 cursor-pointer whitespace-nowrap"
+                                        title="총 권장 칼로리, 탄수화물, 단백질, 지방 수정"
+                                    >
+                                        <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5 sm:h-4 sm:w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                        </svg>
+                                        수정
+                                    </button>
+                                ) : (
+                                    <div className="flex items-center gap-1 sm:gap-2">
+                                        <button
+                                            type="button"
+                                            onClick={handleCancelEditTargets}
+                                            className="bg-gray-600 hover:bg-gray-500 text-white text-xs sm:text-sm font-medium px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                                        >
+                                            취소
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={handleRequestSaveTargets}
+                                            className="bg-green-600 hover:bg-green-500 text-white text-xs sm:text-sm font-bold px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-lg shadow-sm transition-all flex items-center gap-1 active:scale-95 cursor-pointer whitespace-nowrap"
+                                        >
+                                            <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5 sm:h-4 sm:w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                                            </svg>
+                                            저장
+                                        </button>
+                                    </div>
+                                )
+                            }
+                        />
+                    );
+                })()}
             </div>
 
             <div className="space-y-3 sm:space-y-5">
-                {adminDiet.meals.map((meal, index) => (
-                    <EditableMealCard 
-                        key={meal.name || index} 
-                        adminMeal={meal}
-                        userMeal={userDiet.meals[index] || { name: meal.name, time: '', menu: [], calories: 0, macros: { protein: 0, carbs: 0, fat: 0 } }}
-                        mealIndex={index} 
-                        isExpanded={expandedMeals[index] ?? true}
-                        onToggleExpand={() => handleToggleExpand(index)}
-                        onAdminMealChange={handleAdminMealChange} 
-                        onAdminMacroChange={handleAdminMacroChange} 
-                        onAdminMenuChange={handleAdminMenuChange}
-                        onUserMealChange={handleUserMealChange}
-                        onUserMacroChange={handleUserMacroChange}
-                        onUserMenuChange={handleUserMenuChange}
-                        userRole={userRole}
-                        userDiet={userDiet}
-                        onClearUserMeal={handleClearUserMeal}
-                        onAddFrequentFoods={handleAddFrequentFoods}
-                        onOpenFrequentFoodsList={() => handleOpenFrequentFoodsList(index)}
-                        onSaveMeal={async (mealName, currentDiet) => {
-                            setUserDiet(currentDiet);
-                            try {
-                                if (onSaveUserDiet) {
-                                    await onSaveUserDiet(currentDiet);
-                                } else if (targetUserId && selectedDate) {
-                                    const year = selectedDate.getFullYear();
-                                    const month = String(selectedDate.getMonth() + 1).padStart(2, '0');
-                                    const day = String(selectedDate.getDate()).padStart(2, '0');
-                                    const dateKey = `${year}-${month}-${day}`;
-                                    await saveSingleUserDiet(targetUserId, dateKey, currentDiet);
+                {adminDiet.meals.map((meal, index) => {
+                    const isSnackMeal = (meal.name || DEFAULT_MEAL_NAMES[index] || '').startsWith('간식');
+                    const pairedSnack = !isSnackMeal ? userDiet.meals[index + 1] : undefined;
+                    return (
+                        <EditableMealCard 
+                            key={meal.name || index} 
+                            adminMeal={meal}
+                            userMeal={userDiet.meals[index] || { name: meal.name, time: '', menu: [], calories: 0, macros: { protein: 0, carbs: 0, fat: 0 } }}
+                            pairedSnackMeal={pairedSnack}
+                            mealIndex={index} 
+                            isExpanded={expandedMeals[index] ?? true}
+                            onToggleExpand={() => handleToggleExpand(index)}
+                            onAdminMealChange={handleAdminMealChange} 
+                            onAdminMacroChange={handleAdminMacroChange} 
+                            onAdminMenuChange={handleAdminMenuChange}
+                            onUserMealChange={handleUserMealChange}
+                            onUserMacroChange={handleUserMacroChange}
+                            onUserMenuChange={handleUserMenuChange}
+                            userRole={userRole}
+                            userDiet={userDiet}
+                            onClearUserMeal={handleClearUserMeal}
+                            onAddFrequentFoods={handleAddFrequentFoods}
+                            onOpenFrequentFoodsList={() => handleOpenFrequentFoodsList(index)}
+                            onSaveMeal={async (mealName, currentDiet) => {
+                                const { totalCalories, totalMacros } = calculateTotals(currentDiet.meals);
+                                const updatedDiet: DailyDiet = {
+                                    ...currentDiet,
+                                    totalCalories,
+                                    totalMacros,
+                                };
+                                setUserDiet(updatedDiet);
+                                try {
+                                    if (onSaveUserDiet) {
+                                        await onSaveUserDiet(updatedDiet);
+                                    } else if (targetUserId && selectedDate) {
+                                        const year = selectedDate.getFullYear();
+                                        const month = String(selectedDate.getMonth() + 1).padStart(2, '0');
+                                        const day = String(selectedDate.getDate()).padStart(2, '0');
+                                        const dateKey = `${year}-${month}-${day}`;
+                                        await saveSingleUserDiet(targetUserId, dateKey, updatedDiet);
+                                    }
+                                    showNotification?.(`${mealName} 섭취량이 저장되었습니다.`);
+                                } catch (error) {
+                                    console.error("Failed to save meal intake:", error);
+                                    showNotification?.(`${mealName} 섭취량 저장 중 오류가 발생했습니다.`);
                                 }
-                                showNotification?.(`${mealName} 섭취량이 저장되었습니다.`);
-                            } catch (error) {
-                                console.error("Failed to save meal intake:", error);
-                                showNotification?.(`${mealName} 섭취량 저장 중 오류가 발생했습니다.`);
-                            }
-                        }}
-                    />
-                ))}
+                            }}
+                        />
+                    );
+                })}
             </div>
             {showSaveButton && (
                 <div className="mt-8 flex justify-center">

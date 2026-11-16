@@ -112,13 +112,23 @@ const MonthlyCalendar: React.FC<MonthlyCalendarProps> = ({ onDateClick, adminDie
             const userDietForDay = userDiets[dietKey];
             const weightEntryForDay = weightHistory.find(entry => entry.date === dateStringForWeight);
 
+            const userTotalCal = userDietForDay
+                ? Math.round(
+                      ((Array.isArray(userDietForDay.meals) && userDietForDay.meals.length > 0
+                          ? userDietForDay.meals.reduce((s, m) => s + (Number(m?.calories) || 0), 0)
+                          : 0) ||
+                          Number(userDietForDay.totalCalories) ||
+                          0) * 10
+                  ) / 10
+                : 0;
+
             let caloriePercent = 0;
             let percentColor = 'text-gray-400';
             const hasAdminDiet = adminDietForDay && adminDietForDay.totalCalories > 0;
-            const hasUserDiet = userDietForDay && userDietForDay.totalCalories > 0;
+            const hasUserDiet = userTotalCal > 0;
 
             if (hasAdminDiet && hasUserDiet) {
-                caloriePercent = (userDietForDay.totalCalories / adminDietForDay.totalCalories) * 100;
+                caloriePercent = (userTotalCal / adminDietForDay.totalCalories) * 100;
                 if (caloriePercent > 100) percentColor = 'text-red-400';
                 else if (caloriePercent === 100) percentColor = 'text-green-400';
                 else percentColor = 'text-yellow-400';
@@ -138,9 +148,9 @@ const MonthlyCalendar: React.FC<MonthlyCalendarProps> = ({ onDateClick, adminDie
                                  <span className={`truncate text-[10px] sm:text-xs font-bold ${percentColor}`}>{formatNumber(caloriePercent)}%</span>
                             </div>
                         ) : hasUserDiet ? (
-                            <div className="flex items-center gap-1 bg-gray-900/50 p-1 rounded-md" title={`섭취 칼로리: ${formatNumber(userDietForDay.totalCalories)}kcal`}>
+                            <div className="flex items-center gap-1 bg-gray-900/50 p-1 rounded-md" title={`섭취 칼로리: ${formatNumber(userTotalCal)}kcal`}>
                                 <span role="img" aria-label="식단" className="text-xs sm:text-sm">🍴</span>
-                                 <span className={`truncate text-[10px] sm:text-xs font-bold text-gray-200`}>{formatNumber(userDietForDay.totalCalories)}kcal</span>
+                                 <span className={`truncate text-[10px] sm:text-xs font-bold text-gray-200`}>{formatNumber(userTotalCal)}kcal</span>
                             </div>
                         ) : null}
                         {weightEntryForDay && (

@@ -651,9 +651,11 @@ const WeightTracker: React.FC<WeightTrackerProps> = ({ history, startWeight, sta
                                         
                                         <div className="space-y-1">
                                             {renderMeal('식사1', '식사1', 'bg-yellow-400')}
+                                            {renderMeal('간식1', '간식1', 'bg-yellow-400/50')}
                                             {renderMeal('식사2', '식사2', 'bg-green-400')}
+                                            {renderMeal('간식2', '간식2', 'bg-green-400/50')}
                                             {renderMeal('식사3', '식사3', 'bg-red-400')}
-                                            {renderMeal('간식', '기타', 'bg-gray-500')}
+                                            {renderMeal('간식3', '간식3', 'bg-red-400/50')}
                                         </div>
                                     </div>
                                 </div>
