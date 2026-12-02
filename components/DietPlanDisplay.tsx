@@ -765,21 +765,7 @@ const EditableMealCard: React.FC<EditableMealCardProps> = ({
                 )}
 
                 <div className="flex flex-col lg:flex-row gap-2.5 sm:gap-4">
-                    {/* Admin Menu Input */}
-                    <MenuTable 
-                        items={adminMeal.menu || []} 
-                        onChange={(newMenu) => onAdminMenuChange(mealIndex, newMenu)} 
-                        disabled={!isAdmin} 
-                        title="권장 식단 내용 (관리자용)" 
-                        titleColor="text-blue-300"
-                        placeholder="관리자가 권장 식단을 입력합니다."
-                        onOpenSearch={() => {
-                            setSearchTarget('admin');
-                            setIsSearchModalOpen(true);
-                        }}
-                    />
-
-                    {/* User Menu Input (Separated) */}
+                    {/* User Menu Input */}
                     <div className="flex-1 flex flex-col gap-2.5 sm:gap-3">
                         <MenuTable 
                             items={userMeal.menu || []} 
